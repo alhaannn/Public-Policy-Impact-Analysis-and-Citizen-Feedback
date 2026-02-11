@@ -1,0 +1,174 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ policy.title }} - Policy Impact Analysis Platform{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="breadcrumb">
+        <a href="{% url 'policies:policy_list' %}">Policies</a> &rsaquo; {{ policy.title }}
+    </div>
+
+    <div class="policy-header-section">
+        <div class="policy-title-row">
+            <h1>{{ policy.title }}</h1>
+            <div class="policy-actions">
+                <a href="{% url 'policies:policy_edit' policy.id %}" class="btn btn-sm">Edit</a>
+                <a href="{% url 'policies:policy_delete' policy.id %}" class="btn btn-sm btn-danger">Delete</a>
+                <a href="{% url 'policies:policy_dashboard' policy.id %}" class="btn btn-sm btn-primary">Dashboard</a>
+                <a href="{% url 'policies:generate_report' policy.id %}" class="btn btn-sm btn-secondary">Generate Report</a>
+            </div>
+        </div>
+        <div class="policy-meta-row">
+            <span class="badge badge-{{ policy.status|lower }}">{{ policy.status }}</span>
+            <span class="badge badge-category">{{ policy.category }}</span>
+            <span class="policy-date">📅 Implemented: {{ policy.implementation_date|date:"F d, Y" }}</span>
+        </div>
+    </div>
+
+    <!-- Impact Score Section -->
+    <div class="impact-score-section">
+        <div class="impact-score-card {{ impact_score.get_rating_display|lower }}">
+            <div class="score-circle">
+                <div class="score-value">{{ impact_score.overall_impact_score|floatformat:0 }}</div>
+                <div class="score-label">Impact Score</div>
+            </div>
+            <div class="score-rating">{{ impact_score.get_rating_display }}</div>
+        </div>
+        <div class="score-breakdown">
+            <h3>Impact Score Breakdown</h3>
+            <div class="breakdown-grid">
+                <div class="breakdown-item">
+                    <span class="breakdown-label">Average Rating</span>
+                    <div class="breakdown-bar">
+                        <div class="breakdown-fill" style="width: {{ impact_score.average_rating|floatformat:0 }}%"></div>
+                    </div>
+                    <span class="breakdown-value">{{ impact_score.average_rating|floatformat:1 }}/5</span>
+                </div>
+                <div class="breakdown-item">
+                    <span class="breakdown-label">Positive Feedback</span>
+                    <div class="breakdown-bar">
+                        <div class="breakdown-fill positive" style="width: {{ impact_score.positive_percentage }}%"></div>
+                    </div>
+                    <span class="breakdown-value">{{ impact_score.positive_percentage|floatformat:0 }}%</span>
+                </div>
+                <div class="breakdown-item">
+                    <span class="breakdown-label">Negative Feedback</span>
+                    <div class="breakdown-bar">
+                        <div class="breakdown-fill negative" style="width: {{ impact_score.negative_percentage }}%"></div>
+                    </div>
+                    <span class="breakdown-value">{{ impact_score.negative_percentage|floatformat:0 }}%</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Policy Details -->
+    <div class="policy-details">
+        <div class="detail-section">
+            <h2>Description</h2>
+            <p>{{ policy.description }}</p>
+        </div>
+        <div class="detail-section">
+            <h2>Objectives</h2>
+            <p>{{ policy.objectives|linebreaks }}</p>
+        </div>
+    </div>
+
+    <!-- Topics -->
+    {% if topics %}
+    <div class="topics-section">
+        <h2>Key Topics Identified</h2>
+        <div class="topics-cloud">
+            {% for topic in topics %}
+            {% if topic.associated_sentiment > 0.1 %}
+            <div class="topic-tag positive"
+                 style="font-size: calc(0.8rem + {{ topic.mention_count }} * 0.05rem)">
+                {{ topic.topic_name }}
+                <span class="topic-count">({{ topic.mention_count }})</span>
+            </div>
+            {% elif topic.associated_sentiment < -0.1 %}
+            <div class="topic-tag negative"
+                 style="font-size: calc(0.8rem + {{ topic.mention_count }} * 0.05rem)">
+                {{ topic.topic_name }}
+                <span class="topic-count">({{ topic.mention_count }})</span>
+            </div>
+            {% else %}
+            <div class="topic-tag neutral"
+                 style="font-size: calc(0.8rem + {{ topic.mention_count }} * 0.05rem)">
+                {{ topic.topic_name }}
+                <span class="topic-count">({{ topic.mention_count }})</span>
+            </div>
+            {% endif %}
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Feedback Section -->
+    <div class="feedback-section">
+        <div class="feedback-header">
+            <h2>Citizen Feedback</h2>
+            <a href="{% url 'policies:feedback_list' policy.id %}" class="btn btn-sm">View All Feedback</a>
+        </div>
+
+        <!-- Feedback Form -->
+        <div class="feedback-form-container">
+            <h3>Submit Your Feedback</h3>
+            <form method="post" class="feedback-form">
+                {% csrf_token %}
+                <div class="form-row">
+                    <div class="form-group">
+                        {{ form.citizen_name.label_tag }}
+                        {{ form.citizen_name }}
+                    </div>
+                    <div class="form-group">
+                        {{ form.email.label_tag }}
+                        {{ form.email }}
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        {{ form.rating.label_tag }}
+                        {{ form.rating }}
+                    </div>
+                    <div class="form-group">
+                        {{ form.feedback_type.label_tag }}
+                        {{ form.feedback_type }}
+                    </div>
+                </div>
+                <div class="form-group">
+                    {{ form.feedback_text.label_tag }}
+                    {{ form.feedback_text }}
+                </div>
+                <div class="form-group">
+                    {{ form.location.label_tag }}
+                    {{ form.location }}
+                </div>
+                <button type="submit" class="btn btn-primary">Submit Feedback</button>
+            </form>
+        </div>
+
+        <!-- Recent Feedback -->
+        {% if feedbacks %}
+        <div class="feedback-list">
+            <h3>Recent Feedback</h3>
+            {% for feedback in feedbacks %}
+            <div class="feedback-item">
+                <div class="feedback-header">
+                    <span class="feedback-author">{{ feedback.citizen_name }}</span>
+                    <span class="feedback-rating">⭐ {{ feedback.rating }}/5</span>
+                </div>
+                <div class="feedback-meta">
+                    <span class="badge badge-{{ feedback.sentiment_label }}">{{ feedback.sentiment_label|title }}</span>
+                    <span class="feedback-date">{{ feedback.submission_date|date:"M d, Y" }}</span>
+                    <span class="feedback-type">{{ feedback.feedback_type }}</span>
+                </div>
+                <p class="feedback-text">{{ feedback.feedback_text }}</p>
+                <div class="feedback-score">Sentiment Score: {{ feedback.sentiment_score }}</div>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,52 @@
+{% extends 'base.html' %}
+
+{% block title %}Feedback - {{ policy.title }}{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="page-header">
+        <h1>Feedback for {{ policy.title }}</h1>
+        <a href="{% url 'policies:policy_detail' policy.id %}" class="btn btn-secondary">Back to Policy</a>
+    </div>
+
+    <div class="filter-bar">
+        <span>Filter by sentiment:</span>
+        <a href="{% url 'policies:feedback_list' policy.id %}" class="filter-btn {% if not sentiment_filter %}active{% endif %}">All</a>
+        <a href="?sentiment=positive" class="filter-btn {% if sentiment_filter == 'positive' %}active{% endif %}">Positive</a>
+        <a href="?sentiment=negative" class="filter-btn {% if sentiment_filter == 'negative' %}active{% endif %}">Negative</a>
+        <a href="?sentiment=neutral" class="filter-btn {% if sentiment_filter == 'neutral' %}active{% endif %}">Neutral</a>
+    </div>
+
+    {% if feedbacks %}
+    <div class="feedback-list-full">
+        {% for feedback in feedbacks %}
+        <div class="feedback-item-full">
+            <div class="feedback-header">
+                <div>
+                    <span class="feedback-author">{{ feedback.citizen_name }}</span>
+                    {% if feedback.email %}<span class="feedback-email">&lt;{{ feedback.email }}&gt;</span>{% endif %}
+                </div>
+                <span class="feedback-rating">⭐ {{ feedback.rating }}/5</span>
+            </div>
+            <div class="feedback-meta">
+                <span class="badge badge-{{ feedback.sentiment_label }}">{{ feedback.sentiment_label|title }}</span>
+                <span class="feedback-type">{{ feedback.feedback_type }}</span>
+                <span class="feedback-date">{{ feedback.submission_date|date:"F d, Y g:i A" }}</span>
+                {% if feedback.location %}<span class="feedback-location">📍 {{ feedback.location }}</span>{% endif %}
+            </div>
+            <p class="feedback-text">{{ feedback.feedback_text }}</p>
+            <div class="feedback-details">
+                <span>Sentiment Score: {{ feedback.sentiment_score }}</span>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <h2>No Feedback Found</h2>
+        <p>No feedback matches your filter criteria, or no feedback has been submitted yet.</p>
+        <a href="{% url 'policies:policy_detail' policy.id %}" class="btn btn-primary">Submit Feedback</a>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

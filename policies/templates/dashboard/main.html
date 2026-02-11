@@ -1,0 +1,255 @@
+{% extends 'base.html' %}
+
+{% block title %}Analytics Dashboard - Policy Impact Analysis Platform{% endblock %}
+
+{% block content %}
+<style>
+    .dashboard-stats-row {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+        gap: 1.5rem;
+        margin-bottom: 2rem;
+    }
+
+    .dashboard-main-grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 1.5rem;
+        margin-bottom: 2rem;
+    }
+
+    @media (max-width: 1024px) {
+        .dashboard-main-grid { grid-template-columns: 1fr; }
+    }
+
+    .dashboard-chart-container {
+        background: var(--bg-card);
+        border-radius: 16px;
+        padding: 1.5rem;
+        box-shadow: var(--shadow);
+        border: 1px solid var(--border);
+        height: 100%;
+    }
+
+    .chart-wrapper {
+        position: relative;
+        height: 320px;
+        width: 100%;
+    }
+
+    .dashboard-section-title {
+        font-size: 1.1rem;
+        font-weight: 700;
+        color: var(--primary-light);
+        margin-bottom: 1rem;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+</style>
+
+<div class="container">
+    <div class="page-header">
+        <h1>Analytics Dashboard</h1>
+    </div>
+
+    <!-- Summary Stats -->
+    <div class="stats-grid">
+        <div class="stat-card">
+            <div class="stat-icon">📋</div>
+            <div class="stat-value">{{ total_policies }}</div>
+            <div class="stat-label">Total Policies</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon">💬</div>
+            <div class="stat-value">{{ total_feedback }}</div>
+            <div class="stat-label">Total Feedback</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon">📊</div>
+            <div class="stat-value">{{ avg_impact_score }}</div>
+            <div class="stat-label">Avg Impact Score</div>
+        </div>
+    </div>
+
+    <!-- Top and Bottom Policies Side by Side -->
+    <div class="dashboard-main-grid">
+        <!-- Top Performing Policies -->
+        <div class="dashboard-chart-container">
+            <div class="dashboard-section-title">🏆 Top Performing Policies</div>
+            {% if top_policies %}
+            <div class="ranking-list">
+                {% for item in top_policies %}
+                <div class="ranking-item">
+                    <span class="rank-number">{{ forloop.counter }}</span>
+                    <div class="rank-info">
+                        <a href="{% url 'policies:policy_detail' item.policy.id %}">{{ item.policy.title }}</a>
+                        <span class="rank-score">{{ item.overall_impact_score|floatformat:1 }}</span>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <p style="color: var(--text-secondary);">No data available</p>
+            {% endif %}
+        </div>
+
+        <!-- Policies Needing Attention -->
+        <div class="dashboard-chart-container">
+            <div class="dashboard-section-title">⚠️ Policies Needing Attention</div>
+            {% if bottom_policies %}
+            <div class="ranking-list">
+                {% for item in bottom_policies %}
+                <div class="ranking-item">
+                    <span class="rank-number">{{ forloop.counter }}</span>
+                    <div class="rank-info">
+                        <a href="{% url 'policies:policy_detail' item.policy.id %}">{{ item.policy.title }}</a>
+                        <span class="rank-score low">{{ item.overall_impact_score|floatformat:1 }}</span>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <p style="color: var(--text-secondary);">No data available</p>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Charts Row -->
+    <div class="dashboard-main-grid">
+        <!-- Category Distribution Pie Chart -->
+        <div class="dashboard-chart-container">
+            <div class="dashboard-section-title">📁 Policy Categories</div>
+            <div class="chart-wrapper">
+                <canvas id="categoryChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Sentiment Distribution Bar Chart -->
+        <div class="dashboard-chart-container">
+            <div class="dashboard-section-title">😊 Sentiment Distribution</div>
+            <div class="chart-wrapper">
+                <canvas id="sentimentChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent Feedback Section -->
+    <div class="dashboard-chart-container">
+        <div class="dashboard-section-title">💬 Recent Feedback</div>
+        {% if recent_feedback %}
+        <div class="recent-feedback-list">
+            {% for feedback in recent_feedback %}
+            <div class="feedback-mini">
+                <span class="feedback-author">{{ feedback.citizen_name }}</span>
+                <span class="feedback-rating">⭐ {{ feedback.rating }}</span>
+                <span class="badge badge-{{ feedback.sentiment_label }}">{{ feedback.sentiment_label }}</span>
+                <a href="{% url 'policies:policy_detail' feedback.policy.id %}">{{ feedback.policy.title }}</a>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p style="color: var(--text-secondary);">No feedback yet</p>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Common chart options for dark theme
+    const commonOptions = {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+            legend: {
+                labels: {
+                    color: '#94a3b8',
+                    font: { size: 12, weight: '500' }
+                }
+            }
+        }
+    };
+
+    // Category Chart - Pie/Doughnut
+    const categoryCtx = document.getElementById('categoryChart').getContext('2d');
+    new Chart(categoryCtx, {
+        type: 'doughnut',
+        data: {
+            labels: [{% for cat, data in category_data.items %}'{{ cat }}'{% if not forloop.last %},{% endif %}{% endfor %}],
+            datasets: [{
+                data: [{% for cat, data in category_data.items %}{{ data.count }}{% if not forloop.last %},{% endif %}{% endfor %}],
+                backgroundColor: [
+                    'rgba(99, 102, 241, 0.8)',
+                    'rgba(16, 185, 129, 0.8)',
+                    'rgba(245, 158, 11, 0.8)',
+                    'rgba(239, 68, 68, 0.8)',
+                    'rgba(139, 92, 246, 0.8)',
+                    'rgba(20, 184, 166, 0.8)',
+                    'rgba(249, 115, 22, 0.8)',
+                    'rgba(236, 72, 153, 0.8)'
+                ],
+                borderColor: 'rgba(255, 255, 255, 0.1)',
+                borderWidth: 2
+            }]
+        },
+        options: {
+            ...commonOptions,
+            cutout: '60%',
+            plugins: {
+                legend: {
+                    position: 'bottom',
+                    labels: {
+                        color: '#94a3b8',
+                        font: { size: 11 },
+                        padding: 15,
+                        usePointStyle: true
+                    }
+                }
+            }
+        }
+    });
+
+    // Sentiment Chart - Bar
+    const sentimentCtx = document.getElementById('sentimentChart').getContext('2d');
+    new Chart(sentimentCtx, {
+        type: 'bar',
+        data: {
+            labels: ['Positive', 'Negative', 'Neutral'],
+            datasets: [{
+                label: 'Feedback Count',
+                data: [{{ sentiment_dist.positive }}, {{ sentiment_dist.negative }}, {{ sentiment_dist.neutral }}],
+                backgroundColor: [
+                    'rgba(16, 185, 129, 0.8)',
+                    'rgba(239, 68, 68, 0.8)',
+                    'rgba(100, 116, 139, 0.8)'
+                ],
+                borderColor: [
+                    'rgba(16, 185, 129, 1)',
+                    'rgba(239, 68, 68, 1)',
+                    'rgba(100, 116, 139, 1)'
+                ],
+                borderWidth: 2,
+                borderRadius: 8
+            }]
+        },
+        options: {
+            ...commonOptions,
+            plugins: {
+                legend: { display: false }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    ticks: { color: '#64748b' },
+                    grid: { color: 'rgba(51, 65, 85, 0.5)' }
+                },
+                x: {
+                    ticks: { color: '#94a3b8', font: { weight: '600' } },
+                    grid: { display: false }
+                }
+            }
+        }
+    });
+</script>
+{% endblock %}

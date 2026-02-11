@@ -1,0 +1,30 @@
+{% extends 'base.html' %}
+
+{% block title %}Delete Policy - Policy Impact Analysis Platform{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="confirm-delete">
+        <h1>Delete Policy</h1>
+        <div class="warning-box">
+            <h2>⚠️ Warning: This action cannot be undone!</h2>
+            <p>Are you sure you want to delete the policy "<strong>{{ policy.title }}</strong>"?</p>
+            <p>This will also delete all associated feedback, impact scores, topics, and reports.</p>
+        </div>
+
+        <div class="policy-summary">
+            <h3>{{ policy.title }}</h3>
+            <p><strong>Category:</strong> {{ policy.category }}</p>
+            <p><strong>Status:</strong> {{ policy.status }}</p>
+            <p><strong>Implementation Date:</strong> {{ policy.implementation_date|date:"F d, Y" }}</p>
+            <p><strong>Feedback Count:</strong> {{ policy.get_feedback_count }}</p>
+        </div>
+
+        <form method="post" class="delete-form">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-danger">Yes, Delete This Policy</button>
+            <a href="{% url 'policies:policy_detail' policy.id %}" class="btn btn-secondary">No, Cancel</a>
+        </form>
+    </div>
+</div>
+{% endblock %}

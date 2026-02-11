@@ -1,0 +1,89 @@
+{% extends 'base.html' %}
+
+{% block title %}Home - Policy Impact Analysis Platform{% endblock %}
+
+{% block content %}
+<div class="hero">
+    <div class="container">
+        <h1>Public Policy Impact Analysis & Citizen Feedback</h1>
+        <p>AI-driven platform for evaluating policy effectiveness through citizen engagement</p>
+        <div class="hero-buttons">
+            <a href="{% url 'policies:policy_list' %}" class="btn btn-primary">View Policies</a>
+            <a href="{% url 'policies:dashboard' %}" class="btn btn-secondary">View Dashboard</a>
+        </div>
+    </div>
+</div>
+
+<div class="container">
+    <div class="stats-grid">
+        <div class="stat-card">
+            <div class="stat-icon">📋</div>
+            <div class="stat-value">{{ total_policies }}</div>
+            <div class="stat-label">Total Policies</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon">💬</div>
+            <div class="stat-value">{{ total_feedback }}</div>
+            <div class="stat-label">Citizen Feedback</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon">📊</div>
+            <div class="stat-value">{{ avg_impact_score }}</div>
+            <div class="stat-label">Avg Impact Score</div>
+        </div>
+    </div>
+
+    <section class="features-section">
+        <h2>Platform Features</h2>
+        <div class="features-grid">
+            <div class="feature-card">
+                <h3>🏛️ Policy Management</h3>
+                <p>Comprehensive management of public policies with objectives, timelines, and status tracking.</p>
+            </div>
+            <div class="feature-card">
+                <h3>💬 Feedback Collection</h3>
+                <p>Centralized collection of citizen feedback through surveys, forums, and grievance channels.</p>
+            </div>
+            <div class="feature-card">
+                <h3>🤖 AI Sentiment Analysis</h3>
+                <p>Automatic sentiment classification using Natural Language Processing.</p>
+            </div>
+            <div class="feature-card">
+                <h3>📈 Impact Scoring</h3>
+                <p>AI-driven computation of impact scores based on feedback trends.</p>
+            </div>
+            <div class="feature-card">
+                <h3>🏷️ Topic Extraction</h3>
+                <p>Automatic identification of key issues and themes from citizen feedback.</p>
+            </div>
+            <div class="feature-card">
+                <h3>📉 Trend Analysis</h3>
+                <p>Track how public opinion and policy impact change over time.</p>
+            </div>
+            <div class="feature-card">
+                <h3>📊 Analytics Dashboard</h3>
+                <p>Interactive visualizations and comprehensive data insights.</p>
+            </div>
+            <div class="feature-card">
+                <h3>📄 Auto Reports</h3>
+                <p>Automated evaluation reports with actionable recommendations.</p>
+            </div>
+        </div>
+    </section>
+
+    {% if recent_policies %}
+    <section class="recent-section">
+        <h2>Recent Policies</h2>
+        <div class="policy-cards">
+            {% for policy in recent_policies %}
+            <div class="policy-card-mini">
+                <h4><a href="{% url 'policies:policy_detail' policy.id %}">{{ policy.title }}</a></h4>
+                <span class="badge badge-{{ policy.status|lower }}">{{ policy.status }}</span>
+                <span class="badge badge-category">{{ policy.category }}</span>
+            </div>
+            {% endfor %}
+        </div>
+    </section>
+    {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,172 @@
+{% extends 'base.html' %}
+
+{% block title %}Report - {{ report.policy.title }}{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="page-header">
+        <h1>Policy Evaluation Report</h1>
+        <div>
+            <button onclick="window.print()" class="btn btn-primary">📄 Download PDF</button>
+            <a href="{% url 'policies:policy_detail' report.policy.id %}" class="btn btn-secondary">Back to Policy</a>
+        </div>
+    </div>
+
+    <div class="report-container" id="report">
+        <!-- Report Header -->
+        <div class="report-header">
+            <h1>{{ report_data.policy_info.title }}</h1>
+            <div class="report-meta">
+                <span class="badge badge-{{ report_data.policy_info.status|lower }}">{{ report_data.policy_info.status }}</span>
+                <span class="badge badge-category">{{ report_data.policy_info.category }}</span>
+                <span>Generated: {{ report.generated_at }}</span>
+            </div>
+        </div>
+
+        <!-- Executive Summary -->
+        <div class="report-section">
+            <h2>Executive Summary</h2>
+            <div class="summary-box">
+                <pre>{{ report.summary }}</pre>
+            </div>
+        </div>
+
+        <!-- Impact Summary -->
+        <div class="report-section">
+            <h2>Impact Summary</h2>
+            <div class="impact-summary-grid">
+                <div class="impact-card {{ report_data.impact_summary.rating|lower }}">
+                    <div class="impact-value">{{ report_data.impact_summary.score }}</div>
+                    <div class="impact-label">Overall Score</div>
+                </div>
+                <div class="impact-card">
+                    <div class="impact-value">{{ report_data.impact_summary.rating }}</div>
+                    <div class="impact-label">Rating</div>
+                </div>
+                <div class="impact-card">
+                    <div class="impact-value">{{ report_data.impact_summary.average_rating }}</div>
+                    <div class="impact-label">Avg Rating</div>
+                </div>
+                <div class="impact-card">
+                    <div class="impact-value">Top {{ report_data.impact_summary.percentile_rank|floatformat:0 }}%</div>
+                    <div class="impact-label">Percentile Rank</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Feedback Summary -->
+        <div class="report-section">
+            <h2>Feedback Summary</h2>
+            <div class="feedback-stats">
+                <div class="stat-row">
+                    <span>Total Feedback:</span>
+                    <strong>{{ report_data.feedback_summary.total }}</strong>
+                </div>
+                <div class="stat-row">
+                    <span>Average Rating:</span>
+                    <strong>{{ report_data.feedback_summary.avg_rating }}/5</strong>
+                </div>
+                <div class="stat-row">
+                    <span>Positive:</span>
+                    <strong class="text-positive">{{ report_data.feedback_summary.sentiment_distribution.positive }}
+                        ({{ report_data.feedback_summary.positive_percentage }}%)</strong>
+                </div>
+                <div class="stat-row">
+                    <span>Negative:</span>
+                    <strong class="text-negative">{{ report_data.feedback_summary.sentiment_distribution.negative }}
+                        ({{ report_data.feedback_summary.negative_percentage }}%)</strong>
+                </div>
+                <div class="stat-row">
+                    <span>Neutral:</span>
+                    <strong>{{ report_data.feedback_summary.sentiment_distribution.neutral }}</strong>
+                </div>
+            </div>
+        </div>
+
+        <!-- Key Strengths -->
+        {% if report_data.key_strengths %}
+        <div class="report-section">
+            <h2>Key Strengths</h2>
+            <div class="strengths-list">
+                {% for strength in report_data.key_strengths %}
+                <div class="strength-item positive">
+                    <h4>👍 {{ strength.topic }}</h4>
+                    <p>Mentions: {{ strength.mentions }} | Sentiment: {{ strength.sentiment }}</p>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Key Concerns -->
+        {% if report_data.key_concerns %}
+        <div class="report-section">
+            <h2>Key Concerns</h2>
+            <div class="concerns-list">
+                {% for concern in report_data.key_concerns %}
+                <div class="concern-item negative">
+                    <h4>⚠️ {{ concern.topic }}</h4>
+                    <p>Mentions: {{ concern.mentions }} | Sentiment: {{ concern.sentiment }}</p>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Trend Analysis -->
+        <div class="report-section">
+            <h2>Trend Analysis</h2>
+            <div class="trend-box {{ report_data.trend_analysis.status }}">
+                <h3>Status: {{ report_data.trend_analysis.status|upper }}</h3>
+                <p>{{ report_data.trend_analysis.description }}</p>
+            </div>
+        </div>
+
+        <!-- Top Topics -->
+        {% if report_data.top_topics %}
+        <div class="report-section">
+            <h2>Most Discussed Topics</h2>
+            <div class="topics-list">
+                {% for topic in report_data.top_topics %}
+                <div class="topic-row">
+                    <span class="topic-name">{{ topic.name }}</span>
+                    <span class="topic-mentions">{{ topic.count }} mentions</span>
+                    {% if topic.sentiment > 0 %}
+                    <span class="topic-sentiment positive">{{ topic.sentiment }}</span>
+                    {% elif topic.sentiment < 0 %}
+                    <span class="topic-sentiment negative">{{ topic.sentiment }}</span>
+                    {% else %}
+                    <span class="topic-sentiment neutral">{{ topic.sentiment }}</span>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Recommendations -->
+        <div class="report-section">
+            <h2>Recommendations</h2>
+            <div class="recommendations-list">
+                {% for rec in report_data.recommendations %}
+                <div class="recommendation-item priority-{{ rec.priority|lower }}">
+                    <div class="rec-header">
+                        <span class="rec-priority">{{ rec.priority }}</span>
+                        <h4>{{ rec.category }}</h4>
+                    </div>
+                    <p class="rec-action"><strong>Action:</strong> {{ rec.action }}</p>
+                    <p class="rec-details">{{ rec.details }}</p>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- Comparison -->
+        <div class="report-section">
+            <h2>Performance Comparison</h2>
+            <p>This policy performs better than <strong>{{ report_data.comparison.percentile_better_than|floatformat:1 }}%</strong>
+            of policies (out of {{ report_data.comparison.total_policies_compared }} total policies).</p>
+        </div>
+    </div>
+</div>
+{% endblock %}

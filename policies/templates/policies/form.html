@@ -1,0 +1,56 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ action }} Policy - Policy Impact Analysis Platform{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="page-header">
+        <h1>{{ action }} Policy</h1>
+        <a href="{% if policy %}{% url 'policies:policy_detail' policy.id %}{% else %}{% url 'policies:policy_list' %}{% endif %}" class="btn btn-secondary">Cancel</a>
+    </div>
+
+    <div class="form-container">
+        <form method="post">
+            {% csrf_token %}
+            <div class="form-group">
+                {{ form.title.label_tag }}
+                {{ form.title }}
+                {% if form.title.errors %}
+                <div class="error-message">{{ form.title.errors }}</div>
+                {% endif %}
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    {{ form.category.label_tag }}
+                    {{ form.category }}
+                </div>
+                <div class="form-group">
+                    {{ form.status.label_tag }}
+                    {{ form.status }}
+                </div>
+            </div>
+
+            <div class="form-group">
+                {{ form.implementation_date.label_tag }}
+                {{ form.implementation_date }}
+            </div>
+
+            <div class="form-group">
+                {{ form.description.label_tag }}
+                {{ form.description }}
+            </div>
+
+            <div class="form-group">
+                {{ form.objectives.label_tag }}
+                {{ form.objectives }}
+            </div>
+
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary">{{ action }} Policy</button>
+                <a href="{% if policy %}{% url 'policies:policy_detail' policy.id %}{% else %}{% url 'policies:policy_list' %}{% endif %}" class="btn">Cancel</a>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,256 @@
+{% extends 'base.html' %}
+
+{% block title %}Dashboard - {{ policy.title }}{% endblock %}
+
+{% block extra_css %}
+<style>
+    .policy-dashboard-grid {
+        display: grid;
+        grid-template-columns: 2fr 1fr;
+        gap: 1.5rem;
+    }
+
+    @media (max-width: 1024px) {
+        .policy-dashboard-grid { grid-template-columns: 1fr; }
+    }
+
+    .chart-full { grid-column: 1 / -1; }
+
+    .policy-chart-container {
+        background: var(--bg-card);
+        border-radius: 16px;
+        padding: 1.5rem;
+        box-shadow: var(--shadow);
+        border: 1px solid var(--border);
+        height: 100%;
+    }
+
+    .chart-wrapper-large {
+        position: relative;
+        height: 350px;
+        width: 100%;
+    }
+
+    .chart-wrapper-small {
+        position: relative;
+        height: 280px;
+        width: 100%;
+    }
+
+    .policy-section-title {
+        font-size: 1.1rem;
+        font-weight: 700;
+        color: var(--primary-light);
+        margin-bottom: 1rem;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="breadcrumb">
+        <a href="{% url 'policies:policy_list' %}">Policies</a> &rsaquo;
+        <a href="{% url 'policies:policy_detail' policy.id %}">{{ policy.title }}</a> &rsaquo; Dashboard
+    </div>
+
+    <div class="page-header">
+        <h1>Policy Dashboard: {{ policy.title }}</h1>
+        <a href="{% url 'policies:policy_detail' policy.id %}" class="btn btn-secondary">Back to Policy</a>
+    </div>
+
+    <!-- Impact Score Overview -->
+    <div class="impact-overview">
+        <div class="impact-score-large {{ impact_score.get_rating_display|lower }}">
+            <div class="score-value-large">{{ impact_score.overall_impact_score|floatformat:1 }}</div>
+            <div class="score-rating-large">{{ impact_score.get_rating_display }}</div>
+        </div>
+        <div class="impact-metrics">
+            <div class="metric">
+                <span class="metric-value">{{ impact_score.total_feedback_count }}</span>
+                <span class="metric-label">Total Feedback</span>
+            </div>
+            <div class="metric">
+                <span class="metric-value">{{ impact_score.average_rating|floatformat:1 }}</span>
+                <span class="metric-label">Avg Rating</span>
+            </div>
+            <div class="metric">
+                <span class="metric-value positive">{{ impact_score.positive_percentage|floatformat:0 }}%</span>
+                <span class="metric-label">Positive</span>
+            </div>
+            <div class="metric">
+                <span class="metric-value {{ 'negative' if impact_score.negative_percentage > 30 else 'neutral' }}">
+                    {{ impact_score.negative_percentage|floatformat:0 }}%
+                </span>
+                <span class="metric-label">Negative</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Trend Indicator -->
+    <div class="trend-indicator {{ trend_analysis.direction }}">
+        <h3>Trend: {{ trend_analysis.direction|upper }}</h3>
+        <p>{{ trend_analysis.description }}</p>
+        {% if trend_analysis.change != 0 %}
+        <p class="trend-change">
+            {{ trend_analysis.change_percent }}% change in recent period
+            {{ '📈' if trend_analysis.direction == 'improving' else '📉' if trend_analysis.direction == 'declining' else '➡️' }}
+        </p>
+        {% endif %}
+    </div>
+
+    <div class="policy-dashboard-grid">
+        <!-- Trend Chart -->
+        <div class="chart-full policy-chart-container">
+            <div class="policy-section-title">📈 Impact Score Over Time (Last 30 Days)</div>
+            <div class="chart-wrapper-large">
+                <canvas id="trendChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Topics -->
+        <div class="policy-chart-container">
+            <div class="policy-section-title">🏷️ Top Topics</div>
+            {% if topics %}
+            <div class="topics-list-dashboard">
+                {% for topic in topics %}
+                <div class="topic-item-dashboard {{ 'positive' if topic.associated_sentiment > 0.1 else 'negative' if topic.associated_sentiment < -0.1 else 'neutral' }}">
+                    <div class="topic-name">{{ topic.topic_name }}</div>
+                    <div class="topic-stats">
+                        <span>{{ topic.mention_count }} mentions</span>
+                        <span class="topic-sentiment">{{ topic.associated_sentiment }}</span>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <p style="color: var(--text-secondary);">No topics extracted yet</p>
+            {% endif %}
+        </div>
+
+        <!-- Feedback by Type -->
+        <div class="policy-chart-container">
+            <div class="policy-section-title">📊 Feedback by Type</div>
+            <div class="chart-wrapper-small">
+                <canvas id="feedbackTypeChart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const trendData = {{ trend_data|safe }};
+
+    // Common dark theme chart options
+    const commonOptions = {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+            legend: {
+                labels: {
+                    color: '#94a3b8',
+                    font: { size: 11, weight: '500' }
+                }
+            }
+        }
+    };
+
+    // Trend Chart - Line
+    const trendCtx = document.getElementById('trendChart').getContext('2d');
+    new Chart(trendCtx, {
+        type: 'line',
+        data: {
+            labels: trendData.dates,
+            datasets: [
+                {
+                    label: 'Impact Score',
+                    data: trendData.impact_scores,
+                    borderColor: '#818cf8',
+                    backgroundColor: 'rgba(129, 140, 248, 0.1)',
+                    fill: true,
+                    tension: 0.4,
+                    borderWidth: 3
+                },
+                {
+                    label: 'Avg Rating (scaled)',
+                    data: trendData.ratings.map(r => r * 20),
+                    borderColor: '#fbbf24',
+                    backgroundColor: 'transparent',
+                    tension: 0.4,
+                    borderWidth: 2
+                }
+            ]
+        },
+        options: {
+            ...commonOptions,
+            interaction: {
+                intersect: false,
+                mode: 'index'
+            },
+            plugins: {
+                legend: {
+                    position: 'bottom',
+                    labels: {
+                        color: '#94a3b8',
+                        font: { size: 11 },
+                        padding: 15,
+                        usePointStyle: true
+                    }
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    max: 100,
+                    ticks: { color: '#64748b' },
+                    grid: { color: 'rgba(51, 65, 85, 0.5)' }
+                },
+                x: {
+                    ticks: { color: '#64748b', font: { size: 10 } },
+                    grid: { color: 'rgba(51, 65, 85, 0.3)' }
+                }
+            }
+        }
+    });
+
+    // Feedback Type Chart
+    {% if feedback_by_type %}
+    const feedbackTypeCtx = document.getElementById('feedbackTypeChart').getContext('2d');
+    new Chart(feedbackTypeCtx, {
+        type: 'doughnut',
+        data: {
+            labels: [{% for item in feedback_by_type %}'{{ item.feedback_type }}'{% if not forloop.last %},{% endif %}{% endfor %}],
+            datasets: [{
+                data: [{% for item in feedback_by_type %}{{ item.count }}{% if not forloop.last %},{% endif %}{% endfor %}],
+                backgroundColor: [
+                    'rgba(99, 102, 241, 0.8)',
+                    'rgba(16, 185, 129, 0.8)',
+                    'rgba(245, 158, 11, 0.8)'
+                ],
+                borderColor: 'rgba(255, 255, 255, 0.1)',
+                borderWidth: 2
+            }]
+        },
+        options: {
+            ...commonOptions,
+            cutout: '55%',
+            plugins: {
+                legend: {
+                    position: 'bottom',
+                    labels: {
+                        color: '#94a3b8',
+                        font: { size: 10 },
+                        padding: 12,
+                        usePointStyle: true
+                    }
+                }
+            }
+        }
+    });
+    {% endif %}
+</script>
+{% endblock %}
